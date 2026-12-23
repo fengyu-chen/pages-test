@@ -1,8 +1,185 @@
 <!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><title>Test page</title></head>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSR walk-through (rough version v0)</title>
+<style>
+  :root { --ink:#1f2d3a; --navy:#1a3a4f; --teal:#1a7a6d; --line:#d5dee2; --soft:#eef3f5; --muted:#5a6b78; --amber:#8a4b00; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--ink); line-height: 1.55; margin: 0; background: #f6f8f9; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 18px 56px; }
+  h1 { font-size: 24px; margin: 0; color: var(--navy); }
+  .sub { color: var(--muted); margin: 2px 0 12px; }
+  .notice { background: #fffbe6; border: 1px solid #e0b400; border-radius: 6px; padding: 8px 12px; font-size: 13px; margin-bottom: 16px; }
+  .case { display: flex; flex-wrap: wrap; gap: 8px 22px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 14px; margin-bottom: 14px; }
+  .case b { color: var(--navy); }
+  .steps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .chip { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 16px; padding: 5px 12px; cursor: pointer; }
+  .chip.done { background: #dcebf7; border-color: #b7d3ea; color: #174b7a; }
+  .chip.now { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: minmax(0, 1fr); } .two { grid-template-columns: minmax(0, 1fr) !important; } }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .card h2 { font-size: 19px; margin: 0 0 2px; color: var(--navy); }
+  .goal { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .view { border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+  .view h3 { font-size: 12px; letter-spacing: .04em; margin: 0 0 4px; font-weight: 600; }
+  .req { background: #fdf4e6; } .req h3 { color: var(--amber); }
+  .ana { background: var(--soft); } .ana h3 { color: var(--teal); }
+  .view ul { margin: 0; padding-left: 18px; } .view li { margin: 2px 0; }
+  .hc { margin-top: 12px; border-left: 3px solid var(--amber); background: #fff8ec; padding: 8px 12px; font-size: 14px; }
+  .hc b { color: var(--amber); }
+  .out { margin-top: 12px; font-size: 14px; } .out b { color: var(--navy); }
+  .nav { display: flex; gap: 8px; margin-top: 16px; align-items: center; }
+  .btn { font: inherit; font-size: 14px; padding: 7px 16px; border-radius: 6px; border: 1px solid var(--navy); background: #fff; color: var(--navy); cursor: pointer; }
+  .btn.primary { background: var(--navy); color: #fff; }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .count { margin-left: auto; font-size: 13px; color: var(--muted); }
+  .log h2 { font-size: 15px; margin: 0 0 8px; color: var(--navy); }
+  .log ol { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  .log li { border-left: 2px solid var(--teal); padding: 0 0 10px 10px; margin-left: 4px; }
+  .log li .d { color: var(--muted); font-size: 12px; }
+  .log li.todo { border-left-color: var(--line); color: #a3adb4; }
+  .closed { margin-top: 10px; background: #e3f1ee; color: #0f5b50; border-radius: 6px; padding: 8px 10px; font-size: 13px; display: none; }
+  footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
+</style>
+</head>
 <body>
-<h1>Test page</h1>
-<p>If you can see this, GitHub Pages works.</p>
+<main>
+  <h1>One request, from intake to closure</h1>
+  <p class="sub">A DSR walk-through: one fictional access request, seven steps, two points of view.</p>
+  <div class="notice"><b>Rough version v0.</b> Everything here is fictional: the company, the person, the records and the dates. The due date is illustrative, not a statutory deadline. The company profile and the "which law applies" decision are placeholders. This is portfolio practice, not legal advice.</div>
+
+  <div class="case">
+    <span><b>Case</b> DSR-2026-001</span>
+    <span><b>Type</b> Access</span>
+    <span><b>Requester</b> Maya Lin (fictional)</span>
+    <span><b>Company</b> A fictional health app company (placeholder)</span>
+    <span><b>Status</b> <span id="status"></span></span>
+  </div>
+
+  <div class="steps" id="chips"></div>
+
+  <div class="grid">
+    <div class="card">
+      <h2 id="title"></h2>
+      <p class="goal" id="goal"></p>
+      <div class="two">
+        <div class="view req"><h3>WHAT THE REQUESTER SEES</h3><div id="req"></div></div>
+        <div class="view ana"><h3>WHAT THE PRIVACY ANALYST DOES</h3><ul id="ana"></ul></div>
+      </div>
+      <div class="hc" id="hc"></div>
+      <div class="out"><b>Output of this step:</b> <span id="out"></span></div>
+      <div class="nav">
+        <button class="btn" id="back">Back</button>
+        <button class="btn primary" id="next">Next step</button>
+        <button class="btn" id="restart">Restart</button>
+        <span class="count" id="count"></span>
+      </div>
+    </div>
+
+    <div class="card log">
+      <h2>Case record (audit log)</h2>
+      <ol id="log"></ol>
+      <div class="closed" id="closed"><b>Case closed.</b> Closure evidence: what was asked, how identity was verified, which systems were searched, what was redacted and why, who approved, when and how the response was sent.</div>
+    </div>
+  </div>
+
+  <footer>Workflow source: my six-step DSAR procedure (intake, identity verification, data discovery, legal and privacy review, response, audit logging), plus a triage step.</footer>
+</main>
+
+<script>
+var S = [
+ { name: "Intake", status: "Received",
+   goal: "Receive the request and register it.",
+   req: "Maya fills in the privacy web form: \u201cPlease send me a copy of my personal data.\u201d",
+   ana: ["Log the request in the tracker", "Assign a unique case ID", "Identify the request type: access, deletion, correction or opt-out"],
+   hc: null, out: "A registered case.",
+   date: "Dec 1", log: "Request received through the privacy web form. Case ID assigned. Type: access." },
+ { name: "Identity verification", status: "Verifying identity",
+   goal: "Make sure the requester is the person the data is about, or an authorized agent.",
+   req: "Maya logs in to her account and enters a code sent to her registered email.",
+   ana: ["Match the email to the registered account", "Check the login", "Ask only for the proof this request needs. No government ID was requested here."],
+   hc: "Escalate instead of deciding alone if the identity data does not match, the request pattern looks suspicious, or highly sensitive data is involved.",
+   out: "Verified, rejected or escalated. Here: verified.",
+   date: "Dec 1", log: "Identity verified by account login and email code. No extra documents collected." },
+ { name: "Triage", status: "In triage",
+   goal: "Decide scope, owner, which law applies and the due date.",
+   req: "Maya gets an email confirming that her request was received and is being handled.",
+   ana: ["Check the scope: which data and which systems", "Assign an owner", "Note which law applies: the requester\u2019s location suggests one, and a person confirms it", "Run the HIPAA check: is this protected health information held by a covered entity or business associate?", "Set the due date"],
+   hc: "A person confirms the applicable law. Unclear cases go to privacy counsel.",
+   out: "A scoped case with an owner, an applicable law and a due date.",
+   date: "Dec 2", log: "Owner: privacy analyst. Applicable law: placeholder (Maya says she lives in California; to be decided from the company profile). HIPAA check: placeholder. Due: Jan 15 (illustrative)." },
+ { name: "Data discovery", status: "Collecting data",
+   goal: "Find the requester\u2019s personal data across systems.",
+   req: "Nothing new. Maya is waiting.",
+   ana: ["Search the customer database", "Search support tickets", "Search the marketing system", "Search cloud storage and logs", "Ask data owners if something is unclear"],
+   hc: null, out: "A list of the records found, by system.",
+   date: "Dec 4", log: "Four systems searched. Records found in three: account profile, two support tickets, marketing preferences. Nothing in cloud logs." },
+ { name: "Legal and privacy review", status: "In review",
+   goal: "Check for gaps, exemptions and other people\u2019s data before anything is sent.",
+   req: "Nothing new. Maya is waiting.",
+   ana: ["Check whether an exemption applies", "Redact other people\u2019s data", "Check that the package is complete"],
+   hc: "A reviewer approves the package. Any full or partial denial needs sign-off before it is sent.",
+   out: "An approved response package.",
+   date: "Dec 9", log: "One support ticket mentioned another customer. That part was redacted. Package approved by the privacy lead." },
+ { name: "Response", status: "Responding",
+   goal: "Send the data securely, with a clear explanation.",
+   req: "Maya gets a secure link to download her data, with a short note explaining what is included and what was removed.",
+   ana: ["Prepare the response package", "Send it through a secure channel", "Include an explanation of how the data is used"],
+   hc: null, out: "A delivered response.",
+   date: "Dec 12", log: "Response sent by secure portal link. Sent before the illustrative due date." },
+ { name: "Audit logging", status: "Closed",
+   goal: "Record what was done, so the case can be explained later.",
+   req: "Maya\u2019s request is complete. She can reply if something is missing.",
+   ana: ["Log the request details", "Log the verification method", "Log the systems searched", "Log the response and the date it was sent", "Store the record for audit"],
+   hc: null, out: "A completed case record.",
+   date: "Dec 12", log: "Case record completed and case closed." }
+];
+var i = 0;
+function el(id) { return document.getElementById(id); }
+function draw() {
+  var s = S[i];
+  el("status").textContent = s.status;
+  el("title").textContent = "Step " + (i + 1) + ": " + s.name;
+  el("goal").textContent = s.goal;
+  el("req").textContent = s.req;
+  var ul = el("ana"); ul.innerHTML = "";
+  s.ana.forEach(function (a) { var li = document.createElement("li"); li.textContent = a; ul.appendChild(li); });
+  var hc = el("hc");
+  if (s.hc) { hc.style.display = "block"; hc.innerHTML = ""; var b = document.createElement("b"); b.textContent = "Human checkpoint. "; hc.appendChild(b); hc.appendChild(document.createTextNode(s.hc)); }
+  else { hc.style.display = "none"; }
+  el("out").textContent = s.out;
+  el("count").textContent = "Step " + (i + 1) + " of " + S.length;
+  el("back").disabled = i === 0;
+  el("next").disabled = i === S.length - 1;
+  var chips = el("chips"); chips.innerHTML = "";
+  S.forEach(function (x, k) {
+    var c = document.createElement("button");
+    c.className = "chip" + (k < i ? " done" : k === i ? " now" : "");
+    c.textContent = (k + 1) + ". " + x.name;
+    c.addEventListener("click", function () { i = k; draw(); });
+    chips.appendChild(c);
+  });
+  var log = el("log"); log.innerHTML = "";
+  S.forEach(function (x, k) {
+    var li = document.createElement("li");
+    if (k > i) { li.className = "todo"; li.textContent = x.name; }
+    else {
+      var d = document.createElement("div"); d.className = "d"; d.textContent = x.date + " \u00b7 " + x.name;
+      var t = document.createElement("div"); t.textContent = x.log;
+      li.appendChild(d); li.appendChild(t);
+    }
+    log.appendChild(li);
+  });
+  el("closed").style.display = i === S.length - 1 ? "block" : "none";
+}
+el("back").addEventListener("click", function () { if (i > 0) { i--; draw(); } });
+el("next").addEventListener("click", function () { if (i < S.length - 1) { i++; draw(); } });
+el("restart").addEventListener("click", function () { i = 0; draw(); });
+draw();
+</script>
 </body>
 </html>
